@@ -1,6 +1,11 @@
+import { after } from "next/server";
 import { env } from "@/lib/env";
 import { queueReview, syncRepositories } from "@/lib/github/events";
 import { verifySignature } from "@/lib/github/verify";
+import { runReview } from "@/lib/run-review";
+
+// Seconds the background review may run after the response is sent.
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   // Read the raw text: the signature covers the exact bytes GitHub sent.
@@ -21,7 +26,8 @@ export async function POST(request: Request) {
 
   if (event === "pull_request") {
     const reviewId = await queueReview(payload);
-    console.log("Queued review:", reviewId);
+    // Reply to GitHub now and run the slow part afterwards.
+    if (reviewId) after(() => runReview(reviewId));
   }
 
   return Response.json({ received: true }, { status: 202 });
