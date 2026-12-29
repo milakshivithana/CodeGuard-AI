@@ -8,6 +8,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { CATEGORIES, ISSUE_TYPES, SEVERITIES } from "../lib/review-types";
 
 export const repositories = pgTable("repositories", {
   // GitHub's own repository id, so renames don't break anything.
@@ -42,3 +43,17 @@ export const reviews = pgTable(
   // One review per commit, even if GitHub delivers the same event twice.
   (table) => [unique().on(table.repositoryId, table.prNumber, table.headSha)],
 );
+export const findings = pgTable("findings", {
+  id: serial().primaryKey(),
+  reviewId: integer()
+    .notNull()
+    .references(() => reviews.id, { onDelete: "cascade" }),
+  file: text().notNull(),
+  line: integer().notNull(),
+  category: text({ enum: CATEGORIES }).notNull(),
+  severity: text({ enum: SEVERITIES }).notNull(),
+  issueType: text({ enum: ISSUE_TYPES }).notNull(),
+  title: text().notNull(),
+  explanation: text().notNull(),
+  suggestion: text().notNull(),
+});
