@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { queueReview, syncRepositories } from "@/lib/github/events";
 import { verifySignature } from "@/lib/github/verify";
 
 export async function POST(request: Request) {
@@ -13,6 +14,15 @@ export async function POST(request: Request) {
   const event = request.headers.get("x-github-event");
   const payload = JSON.parse(rawBody);
   console.log(`Webhook received: ${event}.${payload.action ?? ""}`);
+
+  if (event === "installation" || event === "installation_repositories") {
+    await syncRepositories(payload);
+  }
+
+  if (event === "pull_request") {
+    const reviewId = await queueReview(payload);
+    console.log("Queued review:", reviewId);
+  }
 
   return Response.json({ received: true }, { status: 202 });
 }
