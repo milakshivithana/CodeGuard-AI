@@ -1,10 +1,11 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { findings, repositories, reviews } from "@/db/schema";
 import { reviewCode, type AiReview } from "@/lib/ai/review-code";
 import { getInstallationClient } from "@/lib/github/app";
 import { buildSummaryComment, postSummaryComment } from "@/lib/github/comment";
 import { getChangedFiles } from "@/lib/github/diff";
+import { findingKey, postInlineComments, selectInlineFindings } from "@/lib/github/inline";
 import { calculateScore } from "@/lib/score";
 
 export async function runReview(reviewId: number) {
@@ -52,6 +53,26 @@ export async function runReview(reviewId: number) {
       buildSummaryComment(result, score, review.headSha, tooLarge),
       previous?.commentId ?? null,
     );
+
+    // Findings from earlier reviews of this pull request already have a comment.
+    const earlier = await db
+      .select({ file: findings.file, issueType: findings.issueType })
+      .from(findings)
+      .innerJoin(reviews, eq(findings.reviewId, reviews.id))
+      .where(
+        and(
+          eq(reviews.repositoryId, repository.id),
+          eq(reviews.prNumber, review.prNumber),
+          ne(reviews.id, reviewId),
+        ),
+      );
+    const inline = selectInlineFindings(result.findings, files, new Set(earlier.map(findingKey)));
+    try {
+      await postInlineComments(octokit, pr, review.headSha, inline);
+    } catch (error) {
+      // The summary is already posted, so a problem here should not fail the review.
+      console.error(`Review ${reviewId}: inline comments failed:`, error);
+    }
 
     await db.transaction(async (tx) => {
       // A retry replaces whatever an earlier attempt saved.
