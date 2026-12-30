@@ -1,4 +1,4 @@
-import { and, asc, avg, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { findings, repositories, reviews } from "@/db/schema";
 import { getAccessibleRepos } from "@/lib/access";
@@ -64,4 +64,16 @@ export async function getScoreTrend(repositoryId: number) {
     .groupBy(day)
     .orderBy(asc(day));
   return rows.map((row) => ({ day: row.day, score: Number(Number(row.score).toFixed(1)) }));
+}
+/** The most common problems. Call getRepository first: it does the access check. */
+export async function getIssueBreakdown(repositoryId: number) {
+  const total = count();
+  return db
+    .select({ issueType: findings.issueType, total })
+    .from(findings)
+    .innerJoin(reviews, eq(findings.reviewId, reviews.id))
+    .where(eq(reviews.repositoryId, repositoryId))
+    .groupBy(findings.issueType)
+    .orderBy(desc(total))
+    .limit(10);
 }
