@@ -17,9 +17,9 @@ export default async function DashboardPage() {
         <ul className="mt-3 divide-y divide-current/10">
           {repos.map((repo) => (
             <li key={repo.id} className="flex items-center justify-between py-3">
-              <a href={`https://github.com/${repo.fullName}`} className="hover:underline">
+              <Link href={`/repos/${repo.id}`} className="hover:underline">
                 {repo.fullName}
-              </a>
+              </Link>
               <span className="text-sm opacity-60">{repo.isPrivate ? "Private" : "Public"}</span>
             </li>
           ))}
@@ -43,7 +43,12 @@ export default async function DashboardPage() {
                   {review.createdAt.toLocaleDateString("en-GB")}
                 </p>
               </div>
-              <Badge label={review.status} />
+              <div className="flex shrink-0 items-center gap-3">
+                {review.score !== null && (
+                  <span className="font-medium tabular-nums">{review.score}/10</span>
+                )}
+                <Badge label={review.status} />
+              </div>
             </li>
           ))}
         </ul>

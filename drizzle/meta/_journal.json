@@ -15,6 +15,13 @@
       "when": 1798564980261,
       "tag": "0001_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798629750512,
+      "tag": "0002_review_score",
+      "breakpoints": true
     }
   ]
 }
