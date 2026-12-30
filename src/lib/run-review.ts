@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { findings, repositories, reviews } from "@/db/schema";
 import { reviewCode, type AiReview } from "@/lib/ai/review-code";
 import { getInstallationClient } from "@/lib/github/app";
+import { buildSummaryComment, postSummaryComment } from "@/lib/github/comment";
 import { getChangedFiles } from "@/lib/github/diff";
 
 export async function runReview(reviewId: number) {
@@ -28,6 +29,27 @@ export async function runReview(reviewId: number) {
         ? await reviewCode(review.prTitle, files)
         : { summary: "No reviewable code changes.", findings: [] };
 
+    // Reuse the comment from an earlier review of the same pull request.
+    const [previous] = await db
+      .select({ commentId: reviews.commentId })
+      .from(reviews)
+      .where(
+        and(
+          eq(reviews.repositoryId, repository.id),
+          eq(reviews.prNumber, review.prNumber),
+          isNotNull(reviews.commentId),
+        ),
+      )
+      .orderBy(desc(reviews.id))
+      .limit(1);
+
+    const commentId = await postSummaryComment(
+      octokit,
+      pr,
+      buildSummaryComment(result, review.headSha, tooLarge),
+      previous?.commentId ?? null,
+    );
+
     await db.transaction(async (tx) => {
       // A retry replaces whatever an earlier attempt saved.
       await tx.delete(findings).where(eq(findings.reviewId, reviewId));
@@ -38,10 +60,15 @@ export async function runReview(reviewId: number) {
       }
       await tx
         .update(reviews)
-        .set({ status: "completed", summary: result.summary, completedAt: new Date() })
+        .set({
+          status: "completed",
+          summary: result.summary,
+          commentId,
+          completedAt: new Date(),
+        })
         .where(eq(reviews.id, reviewId));
     });
-    console.log(`Review ${reviewId}: ${result.findings.length} findings, ${tooLarge.length} files skipped`);
+    console.log(`Review ${reviewId} posted with ${result.findings.length} findings`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Review ${reviewId} failed:`, message);
