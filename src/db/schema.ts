@@ -35,6 +35,7 @@ export const reviews = pgTable(
       .notNull()
       .default("queued"),
     summary: text(),
+    score: integer(),
     error: text(),
     commentId: bigint({ mode: "number" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -43,6 +44,7 @@ export const reviews = pgTable(
   // One review per commit, even if GitHub delivers the same event twice.
   (table) => [unique().on(table.repositoryId, table.prNumber, table.headSha)],
 );
+
 export const findings = pgTable("findings", {
   id: serial().primaryKey(),
   reviewId: integer()

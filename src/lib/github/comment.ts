@@ -17,8 +17,13 @@ function formatFinding(finding: Finding) {
   ].join("\n");
 }
 
-export function buildSummaryComment(review: AiReview, headSha: string, tooLarge: string[]) {
-  const parts = ["## CodeGuard AI review", review.summary];
+export function buildSummaryComment(
+  review: AiReview,
+  score: number,
+  headSha: string,
+  tooLarge: string[],
+) {
+  const parts = [`## CodeGuard AI review: ${score}/10`, review.summary];
 
   if (review.findings.length === 0) parts.push("✅ No issues found.");
 

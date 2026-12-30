@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, avg, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { findings, repositories, reviews } from "@/db/schema";
 import { getAccessibleRepos } from "@/lib/access";
@@ -44,4 +44,24 @@ export async function getReview(id: number) {
     .where(eq(findings.reviewId, id))
     .orderBy(findings.file, findings.line);
   return { ...row, findings: items };
+}
+
+export async function getRepository(id: number) {
+  const [repo] = await db
+    .select()
+    .from(repositories)
+    .where(and(eq(repositories.id, id), await isAccessible()));
+  return repo ?? null;
+}
+
+/** Average score per day. Call getRepository first: it does the access check. */
+export async function getScoreTrend(repositoryId: number) {
+  const day = sql<string>`to_char(${reviews.createdAt}, 'YYYY-MM-DD')`;
+  const rows = await db
+    .select({ day, score: avg(reviews.score) })
+    .from(reviews)
+    .where(and(eq(reviews.repositoryId, repositoryId), isNotNull(reviews.score)))
+    .groupBy(day)
+    .orderBy(asc(day));
+  return rows.map((row) => ({ day: row.day, score: Number(Number(row.score).toFixed(1)) }));
 }

@@ -5,6 +5,7 @@ import { reviewCode, type AiReview } from "@/lib/ai/review-code";
 import { getInstallationClient } from "@/lib/github/app";
 import { buildSummaryComment, postSummaryComment } from "@/lib/github/comment";
 import { getChangedFiles } from "@/lib/github/diff";
+import { calculateScore } from "@/lib/score";
 
 export async function runReview(reviewId: number) {
   const [row] = await db
@@ -29,6 +30,8 @@ export async function runReview(reviewId: number) {
         ? await reviewCode(review.prTitle, files)
         : { summary: "No reviewable code changes.", findings: [] };
 
+    const score = calculateScore(result.findings);
+
     // Reuse the comment from an earlier review of the same pull request.
     const [previous] = await db
       .select({ commentId: reviews.commentId })
@@ -46,7 +49,7 @@ export async function runReview(reviewId: number) {
     const commentId = await postSummaryComment(
       octokit,
       pr,
-      buildSummaryComment(result, review.headSha, tooLarge),
+      buildSummaryComment(result, score, review.headSha, tooLarge),
       previous?.commentId ?? null,
     );
 
@@ -63,6 +66,7 @@ export async function runReview(reviewId: number) {
         .set({
           status: "completed",
           summary: result.summary,
+          score,
           commentId,
           completedAt: new Date(),
         })
