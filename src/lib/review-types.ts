@@ -20,5 +20,12 @@ export const ISSUE_TYPES = [
   "other",
 ] as const;
 
+/** Strictness is the lowest severity that still gets reported. */
+export const STRICTNESS_LABELS: Record<Severity, string> = {
+  low: "Strict: report everything",
+  medium: "Balanced: medium and high severity",
+  high: "Relaxed: high severity only",
+};
+
 export type Category = (typeof CATEGORIES)[number];
 export type Severity = (typeof SEVERITIES)[number];

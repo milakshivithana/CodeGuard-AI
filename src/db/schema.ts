@@ -17,6 +17,8 @@ export const repositories = pgTable("repositories", {
   fullName: text().notNull(),
   isPrivate: boolean().notNull().default(false),
   active: boolean().notNull().default(true),
+  minSeverity: text({ enum: SEVERITIES }).notNull().default("low"),
+  ignorePatterns: text().array().notNull().default([]),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -6,6 +6,7 @@ import { getInstallationClient } from "@/lib/github/app";
 import { buildSummaryComment, postSummaryComment } from "@/lib/github/comment";
 import { getChangedFiles } from "@/lib/github/diff";
 import { findingKey, postInlineComments, selectInlineFindings } from "@/lib/github/inline";
+import { SEVERITIES } from "@/lib/review-types";
 import { calculateScore } from "@/lib/score";
 
 export async function runReview(reviewId: number) {
@@ -24,12 +25,20 @@ export async function runReview(reviewId: number) {
     await db.update(reviews).set({ status: "processing" }).where(eq(reviews.id, reviewId));
 
     const octokit = await getInstallationClient(repository.installationId);
-    const { files, tooLarge } = await getChangedFiles(octokit, pr);
+    const { files, tooLarge } = await getChangedFiles(
+      octokit,
+      pr,
+      repository.ignorePatterns,
+    );
 
     const result: AiReview =
       files.length > 0
         ? await reviewCode(review.prTitle, files)
         : { summary: "No reviewable code changes.", findings: [] };
+
+    // SEVERITIES runs from high to low, so keep everything up to the chosen level.
+    const allowed = SEVERITIES.slice(0, SEVERITIES.indexOf(repository.minSeverity) + 1);
+    result.findings = result.findings.filter((finding) => allowed.includes(finding.severity));
 
     const score = calculateScore(result.findings);
 
